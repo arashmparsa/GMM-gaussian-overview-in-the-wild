@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="From the classic speech GMM to Whisper ASR to Isolation Forest voice anomaly detection in Python, with verified citations and runnable code.">
+<title>From GMMs to Whisper — Working with Voice in Python</title>
+<style>
+  :root{
+    --ground:#F7F5FB; --panel:#FFFFFF; --ink:#1B1430; --muted:#5C5470;
+    --hair:#E4DEF2; --violet:#6D4AE0; --violet-soft:#EEE9FB; --amber:#C25A1E;
+    --code-bg:#171226; --code-ink:#E7E1F6; --code-comment:#8B82A8; --code-cite:#E9B45A;
+    --radius:10px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --ground:#0D0A18; --panel:#151022; --ink:#ECE7F7; --muted:#9B92B8;
+      --hair:#251D3A; --violet:#A78BFA; --violet-soft:#1E1633; --amber:#E9A05A;
+      --code-bg:#0A0713; --code-ink:#E7E1F6; --code-comment:#7A7098; --code-cite:#E9B45A;
+    }
+  }
+  :root[data-theme="light"]{
+    --ground:#F7F5FB; --panel:#FFFFFF; --ink:#1B1430; --muted:#5C5470;
+    --hair:#E4DEF2; --violet:#6D4AE0; --violet-soft:#EEE9FB; --amber:#C25A1E;
+    --code-bg:#171226; --code-ink:#E7E1F6; --code-comment:#8B82A8; --code-cite:#E9B45A;
+  }
+  :root[data-theme="dark"]{
+    --ground:#0D0A18; --panel:#151022; --ink:#ECE7F7; --muted:#9B92B8;
+    --hair:#251D3A; --violet:#A78BFA; --violet-soft:#1E1633; --amber:#E9A05A;
+    --code-bg:#0A0713; --code-ink:#E7E1F6; --code-comment:#7A7098; --code-cite:#E9B45A;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--ground); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  img{max-width:100%}
+  .backlink{
+    display:inline-flex; gap:.45rem; align-items:center; margin-bottom:1.4rem;
+    font-family:ui-monospace,"Cascadia Code",Menlo,monospace; font-size:.74rem;
+    letter-spacing:.06em; color:var(--muted); text-decoration:none;
+  }
+  .backlink:hover{color:var(--violet);}
+  .wrap{max-width:920px; margin:0 auto; padding:clamp(1.2rem,4vw,3rem) clamp(1rem,4vw,2rem) 5rem;}
+
+  .hero{
+    border:1px solid var(--hair); border-radius:var(--radius);
+    overflow:hidden; margin-bottom:2rem; background:#0A0713;
+    box-shadow:0 1px 0 rgba(109,74,224,.08);
+  }
+  #spec{display:block; width:100%; height:132px;}
+  .hero-cap{
+    display:flex; justify-content:space-between; align-items:center; gap:1rem;
+    padding:.5rem .9rem; background:var(--code-bg); border-top:1px solid rgba(167,139,250,.16);
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.66rem; letter-spacing:.14em; text-transform:uppercase; color:var(--code-comment);
+  }
+  .hero-cap .frq{color:var(--code-cite);}
+
+  .eyebrow{
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.72rem; letter-spacing:.22em; text-transform:uppercase;
+    color:var(--violet); margin:0 0 .8rem;
+  }
+  h1{
+    font-size:clamp(1.7rem,4.5vw,2.7rem); line-height:1.12; margin:0 0 .6rem;
+    letter-spacing:-.015em; text-wrap:balance; font-weight:600;
+  }
+  .lede{font-size:1.08rem; color:var(--muted); max-width:60ch; margin:0 0 2rem;}
+  h2{
+    font-size:1.35rem; letter-spacing:-.01em; margin:2.8rem 0 .3rem;
+    text-wrap:balance; font-weight:600;
+  }
+  h2 .num{
+    font-family:ui-monospace,monospace; font-size:.8rem; color:var(--violet);
+    letter-spacing:.1em; display:block; margin-bottom:.3rem; font-weight:400;
+  }
+  p{max-width:66ch;}
+  a{color:var(--violet); text-underline-offset:2px;}
+  code:not(pre code){
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.86em; background:var(--violet-soft); color:var(--ink);
+    padding:.1em .38em; border-radius:5px;
+  }
+  .callout{
+    background:var(--panel); border:1px solid var(--hair); border-left:3px solid var(--violet);
+    border-radius:var(--radius); padding:1.1rem 1.3rem; margin:1.6rem 0;
+  }
+  .callout.warn{border-left-color:var(--amber);}
+  .callout p{margin:.3rem 0;}
+  .callout strong{color:var(--ink);}
+
+  .flow{
+    background:var(--panel); border:1px solid var(--hair); border-radius:var(--radius);
+    padding:1.2rem 1.3rem; margin:1.6rem 0; overflow-x:auto;
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.82rem; line-height:1.9; color:var(--muted); white-space:pre;
+  }
+  .flow b{color:var(--violet); font-weight:600;}
+  .flow .a{color:var(--amber); font-weight:600;}
+  .flow .m{color:var(--ink);}
+
+  .cite{
+    font-family:ui-monospace,"Cascadia Code",monospace; font-size:.8rem; line-height:1.5;
+    background:var(--violet-soft); border:1px solid var(--hair);
+    border-radius:var(--radius) var(--radius) 0 0; border-bottom:none;
+    padding:.75rem 1rem; color:var(--muted); margin-top:1.4rem;
+    display:flex; gap:.7rem; align-items:baseline;
+  }
+  .cite .tag{color:var(--amber); font-weight:700; letter-spacing:.04em; white-space:nowrap;}
+  .cite a{word-break:break-word;}
+
+  .codewrap{position:relative; margin:0 0 .4rem;}
+  pre{
+    margin:0; background:var(--code-bg); color:var(--code-ink);
+    border-radius:0 0 var(--radius) var(--radius);
+    padding:1.15rem 1.2rem; overflow-x:auto;
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.82rem; line-height:1.65; tab-size:4;
+  }
+  pre code{font-family:inherit; color:inherit; background:none; padding:0;}
+  .cm{color:var(--code-comment);}
+  .cc{color:var(--code-cite); font-style:italic;}
+  .copy{
+    position:absolute; top:.55rem; right:.55rem;
+    font-family:ui-monospace,monospace; font-size:.68rem; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--code-comment);
+    background:rgba(167,139,250,.08); border:1px solid rgba(167,139,250,.18);
+    border-radius:6px; padding:.3rem .6rem; cursor:pointer;
+  }
+  .copy:hover{color:var(--code-ink); border-color:rgba(167,139,250,.4);}
+  .copy:focus-visible{outline:2px solid var(--violet); outline-offset:2px;}
+  hr{border:none; border-top:1px solid var(--hair); margin:3rem 0;}
+
+  .tablewrap{overflow-x:auto; margin:1.4rem 0;}
+  table{border-collapse:collapse; width:100%; font-size:.9rem; min-width:520px;}
+  th,td{text-align:left; padding:.6rem .8rem; border-bottom:1px solid var(--hair); vertical-align:top;}
+  thead th{
+    font-family:ui-monospace,monospace; font-size:.68rem; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--muted); font-weight:600;
+  }
+  td code{white-space:nowrap;}
+  td .use{color:var(--muted);}
+
+  .refs{background:var(--panel); border:1px solid var(--hair); border-radius:var(--radius); padding:1.4rem 1.6rem;}
+  .refs ol{margin:.6rem 0 0; padding-left:1.2rem;}
+  .refs li{margin:.7rem 0; font-size:.92rem;}
+  .refs .venue{color:var(--muted); font-style:italic;}
+  footer{color:var(--muted); font-size:.82rem; margin-top:2.5rem; max-width:66ch;}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
+
+  @media print{
+    :root, :root[data-theme="dark"], :root[data-theme="light"]{
+      --ground:#FFFFFF; --panel:#FFFFFF; --ink:#1B1430; --muted:#5C5470;
+      --hair:#D8D0EC; --violet:#5A38C8; --violet-soft:#EEE9FB; --amber:#A64A15;
+      --code-bg:#171226; --code-ink:#E7E1F6; --code-comment:#9990B4; --code-cite:#E9B45A;
+    }
+    *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+    @page{ margin:14mm; }
+    html,body{ background:#fff; }
+    .wrap{ max-width:none; padding:0; }
+    .copy,.backlink{ display:none !important; }
+    .hero{ break-inside:avoid; }
+    a{ color:var(--violet); text-decoration:underline; }
+    pre{ white-space:pre-wrap; word-break:break-word; overflow:visible; font-size:8.6pt; line-height:1.5; }
+    .codewrap, .cite, .callout, .refs, pre, .flow, table{ break-inside:avoid; page-break-inside:avoid; }
+    .cite{ break-after:avoid; }
+    h1,h2{ break-after:avoid; }
+    h2{ margin-top:1.6rem; }
+    footer{ break-before:avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <a class="backlink" href="index.html">← Gaussian Mixture Models in the Wild</a>
+
+  <div class="hero">
+    <canvas id="spec" aria-label="Animated speech spectrogram in magma colors"></canvas>
+    <div class="hero-cap"><span>MFCC · 16&nbsp;kHz · 20&nbsp;bins</span><span class="frq">← the features every model below reads</span></div>
+  </div>
+
+  <p class="eyebrow">Speech ML · a companion note</p>
+  <h1>From GMMs to Whisper: working with voice in Python</h1>
+  <p class="lede">The same Gaussian Mixture Model from the leak-detection note was, for two decades, the engine of speech recognition itself. This traces the arc from that GMM to modern ASR — turning voice into <em>words</em>, into <em>meaning</em>, and flagging voice that doesn't belong — with the citation embedded in each code block.</p>
+
+  <div class="callout">
+    <p><strong>The through-line.</strong> Every model here reads the <em>same</em> front-end: MFCCs — a handful of numbers per short frame of audio. A GMM, a Whisper transformer, and an Isolation Forest are just different back-ends bolted onto that shared representation. Learn the front-end once and the rest is swappable.</p>
+  </div>
+
+  <div class="flow"><span class="m">raw audio (.wav)</span>
+     │
+     ├─ <b>MFCC features</b> ──┬─▶ <b>GMM / Isolation Forest</b>   <span class="cm"># anomaly &amp; speaker ID</span>
+     │   (librosa)        │
+     │                    └─▶ <b>Whisper</b> ─▶ <span class="a">"the cat sat"</span>   <span class="cm"># words</span>
+     │                                          │
+     └──────────────────────────────────────────▶ <span class="a">NLP</span>   <span class="cm"># meaning: intent, sentiment, entities</span></div>
+
+  <h2><span class="num">METHOD 00 · the origin</span>Before neural nets, a speaker <em>was</em> a GMM</h2>
+  <p>This is the direct ancestor of the leak-detection GMM. Classic speech systems fit one Gaussian Mixture per speaker (or, via GMM-HMM, per phoneme) over MFCC frames, then identified a voice by whichever model gave the highest likelihood. Same <code>sklearn.mixture.GaussianMixture</code>, pointed at audio.</p>
+
+  <div class="cite"><span class="tag">[1]</span><span>Reynolds &amp; Rose (1995), <a href="https://doi.org/10.1109/89.365379">IEEE Trans. Speech &amp; Audio Processing 3(1):72–83</a> · doi:10.1109/89.365379</span></div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm">"""</span>
+<span class="cm">The original speech model: a Gaussian Mixture over MFCC features.</span>
+<span class="cc">Ref: Reynolds, D. A. &amp; Rose, R. C. (1995). "Robust text-independent</span>
+<span class="cc">speaker identification using Gaussian mixture speaker models." IEEE</span>
+<span class="cc">Trans. Speech &amp; Audio Processing, 3(1), 72-83. doi:10.1109/89.365379</span>
+<span class="cm">
+Before deep learning, each speaker (or phoneme, via GMM-HMM) WAS a
+GMM. Identify a voice by whichever speaker model gives the highest
+average log-likelihood on its MFCC frames.
+"""</span>
+import librosa, numpy as np
+from sklearn.mixture import GaussianMixture
+
+def mfcc_frames(path, n_mfcc=20):
+    y, sr = librosa.load(path, sr=16000)          <span class="cm"># load + resample to 16 kHz</span>
+    m = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=n_mfcc)   <span class="cm"># shape (n_mfcc, T)</span>
+    return m.T                                     <span class="cm"># one row per audio frame</span>
+
+<span class="cm"># fit one GMM per enrolled speaker, on that speaker's frames only</span>
+enrolled = {name: GaussianMixture(n_components=8, covariance_type="diag",
+                                  reg_covar=1e-6, random_state=0).fit(mfcc_frames(f))
+            for name, f in {"alice": "alice.wav", "bob": "bob.wav"}.items()}
+
+<span class="cm"># identify an unknown clip: highest mean log-likelihood wins</span>
+frames = mfcc_frames("unknown.wav")
+who = max(enrolled, key=lambda name: enrolled[name].score(frames))
+print("most likely speaker:", who)
+</code></pre>
+  </div>
+
+  <h2><span class="num">METHOD 01 · voice → words</span>Whisper, the model that replaced the GMM-HMM</h2>
+  <p>Modern ASR collapses the whole GMM-HMM-plus-language-model stack into one network. In practice this is a one-liner — <code>pip install openai-whisper</code> — and it returns text with per-segment timestamps.</p>
+
+  <div class="cite"><span class="tag">[2]</span><span>Radford et&nbsp;al. (2023), <a href="https://arxiv.org/abs/2212.04356">arXiv:2212.04356</a> · OpenAI Whisper</span></div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm">"""</span>
+<span class="cm">Voice -&gt; words. One model replaces the entire GMM-HMM pipeline.</span>
+<span class="cc">Ref: Radford, A. et al. (2023). "Robust Speech Recognition via</span>
+<span class="cc">Large-Scale Weak Supervision." arXiv:2212.04356 (OpenAI Whisper).</span>
+<span class="cm">"""</span>
+<span class="cm"># pip install openai-whisper</span>
+import whisper
+
+model  = whisper.load_model("base")        <span class="cm"># tiny | base | small | medium | large</span>
+result = model.transcribe("voice_memo.wav")
+
+print(result["text"])                       <span class="cm"># the full transcript</span>
+for seg in result["segments"]:              <span class="cm"># ...with timestamps</span>
+    print(f'[{seg["start"]:6.1f}s] {seg["text"].strip()}')
+
+<span class="cm"># --- same thing inside the Hugging Face ecosystem ---</span>
+<span class="cm"># from transformers import pipeline</span>
+<span class="cm"># asr = pipeline("automatic-speech-recognition", model="openai/whisper-base")</span>
+<span class="cm"># print(asr("voice_memo.wav")["text"])</span>
+</code></pre>
+  </div>
+
+  <h2><span class="num">METHOD 02 · voice → meaning</span>Chain the transcript into ordinary NLP</h2>
+  <p>There's no such thing as "NLP on raw audio" — you transcribe first, then run text models. The moment you have a string, sentiment, entities, intent, and summarization are all off-the-shelf.</p>
+
+  <div class="cite"><span class="tag">[3]</span><span>Baevski et&nbsp;al. (2020), wav2vec&nbsp;2.0, <a href="https://arxiv.org/abs/2006.11477">arXiv:2006.11477</a> · NeurIPS 2020</span></div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm">"""</span>
+<span class="cm">Voice -&gt; meaning. Transcribe, then treat it as text.</span>
+<span class="cm">Chain: Whisper (audio-&gt;text) -&gt; sentiment + named entities.</span>
+<span class="cm">"""</span>
+from transformers import pipeline
+
+asr       = pipeline("automatic-speech-recognition", model="openai/whisper-base")
+sentiment = pipeline("sentiment-analysis")
+entities  = pipeline("ner", grouped_entities=True)
+
+text = asr("voice_memo.wav")["text"]
+print("words   :", text)
+print("feeling :", sentiment(text)[0])      <span class="cm"># {'label': 'POSITIVE', 'score': 0.99}</span>
+print("entities:", entities(text))          <span class="cm"># people / places / orgs</span>
+
+<span class="cc"># Want meaning WITHOUT transcribing? wav2vec 2.0 gives embeddings</span>
+<span class="cc"># straight from audio -- Baevski et al. (2020), arXiv:2006.11477.</span>
+</code></pre>
+  </div>
+
+  <h2><span class="num">METHOD 03 · the synthesis</span>Isolation Forest for voice anomaly detection</h2>
+  <p>This closes the loop — reuse the exact MFCC front-end from Method&nbsp;00, summarize each clip into one fixed-length vector, and let an Isolation Forest flag clips that don't resemble the rest — an unfamiliar speaker, a spoof, a corrupted file.</p>
+
+  <div class="cite"><span class="tag">[4]</span><span>Liu, Ting &amp; Zhou (2008), Isolation Forest, <a href="https://doi.org/10.1109/ICDM.2008.17">IEEE ICDM</a> · doi:10.1109/ICDM.2008.17</span></div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm">"""</span>
+<span class="cm">Voice anomaly detection. SAME MFCC front-end as the GMM above --</span>
+<span class="cm">only the back-end model changes.</span>
+<span class="cc">Ref: Liu, F. T., Ting, K. M. &amp; Zhou, Z.-H. (2008). "Isolation Forest."</span>
+<span class="cc">IEEE Int. Conf. on Data Mining (ICDM). doi:10.1109/ICDM.2008.17</span>
+<span class="cm">"""</span>
+import librosa, numpy as np
+from sklearn.ensemble import IsolationForest
+
+def clip_vector(path, n_mfcc=20):
+    y, sr = librosa.load(path, sr=16000)
+    m = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=n_mfcc)
+    <span class="cm"># collapse the whole clip to one vector: per-coeff mean + spread</span>
+    return np.concatenate([m.mean(axis=1), m.std(axis=1)])   <span class="cm"># -&gt; 2*n_mfcc dims</span>
+
+clips = ["a.wav", "b.wav", "c.wav", "suspect.wav"]
+X = np.vstack([clip_vector(f) for f in clips])
+
+det   = IsolationForest(contamination=0.1, random_state=0).fit(X)
+flag  = det.predict(X)                <span class="cm"># -1 = anomaly, 1 = normal</span>
+score = det.decision_function(X)      <span class="cm"># higher = more normal</span>
+for f, fl, s in zip(clips, flag, score):
+    print(f"{f:12s} {s:+.3f}  " + ("ANOMALY" if fl == -1 else "ok"))
+
+<span class="cc"># A GMM is a drop-in back-end on the SAME X -- the leak-detection code:</span>
+<span class="cm">#   from sklearn.mixture import GaussianMixture</span>
+<span class="cm">#   g  = GaussianMixture(4).fit(X)</span>
+<span class="cm">#   ll = g.score_samples(X)          # low log-likelihood = anomaly</span>
+</code></pre>
+  </div>
+
+  <div class="callout warn">
+    <p><strong>Which library, concretely.</strong> Use <code>sklearn.ensemble.IsolationForest</code> — it's the standard, and it's the same one everything else wraps. Reach for <strong>PyOD</strong> only if you want to compare many detectors (LOF, autoencoders, ~40 total) behind one API. You touch PyTorch/TensorFlow/JAX only if you're <em>training your own</em> neural model — never just to run one.</p>
+  </div>
+
+  <hr>
+
+  <h2>The five libraries this actually needs</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Job</th><th>Library</th><th>Why it, not something else</th></tr></thead>
+      <tbody>
+        <tr><td>Audio features (MFCC, spectrogram)</td><td><code>librosa</code></td><td class="use">The standard audio front-end; feeds every model here.</td></tr>
+        <tr><td>Classical models — GMM, Isolation Forest</td><td><code>scikit-learn</code></td><td class="use">Both live here; interchangeable on the same feature matrix.</td></tr>
+        <tr><td>Anomaly-detector toolbox</td><td><code>pyod</code></td><td class="use">Optional. ~40 detectors, one API — only if comparing.</td></tr>
+        <tr><td>Speech → text (ASR)</td><td><code>openai-whisper</code> / <code>transformers</code></td><td class="use">Pretrained; no training needed to transcribe.</td></tr>
+        <tr><td>Training your own nets</td><td><code>torch</code> / <code>tensorflow</code> / <code>jax</code></td><td class="use">General DL engines — not vision-specific. Only when you train.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="refs">
+    <p class="eyebrow" style="margin-bottom:.2rem">References</p>
+    <ol>
+      <li>Reynolds, D. A., &amp; Rose, R. C. (1995). Robust text-independent speaker identification using Gaussian mixture speaker models. <span class="venue">IEEE Transactions on Speech and Audio Processing, 3(1), 72–83.</span> <a href="https://doi.org/10.1109/89.365379">doi:10.1109/89.365379</a></li>
+      <li>Radford, A., Kim, J. W., Xu, T., Brockman, G., McLeavey, C., &amp; Sutskever, I. (2023). Robust Speech Recognition via Large-Scale Weak Supervision. <span class="venue">arXiv:2212.04356 (ICML 2023).</span> <a href="https://arxiv.org/abs/2212.04356">arxiv.org/abs/2212.04356</a></li>
+      <li>Baevski, A., Zhou, H., Mohamed, A., &amp; Auli, M. (2020). wav2vec 2.0: A Framework for Self-Supervised Learning of Speech Representations. <span class="venue">NeurIPS 2020; arXiv:2006.11477.</span> <a href="https://arxiv.org/abs/2006.11477">arxiv.org/abs/2006.11477</a></li>
+      <li>Liu, F. T., Ting, K. M., &amp; Zhou, Z.-H. (2008). Isolation Forest. <span class="venue">IEEE Int. Conf. on Data Mining (ICDM), 413–422.</span> <a href="https://doi.org/10.1109/ICDM.2008.17">doi:10.1109/ICDM.2008.17</a></li>
+      <li>McFee, B., et&nbsp;al. (2015). librosa: Audio and Music Signal Analysis in Python. <span class="venue">Proc. 14th Python in Science Conf. (SciPy).</span> <a href="https://doi.org/10.25080/Majora-7b98e3ed-003">doi:10.25080/Majora-7b98e3ed-003</a></li>
+    </ol>
+  </div>
+
+  <footer>
+    Companion to the GMM leak-detection note — same document system, retuned for audio. Citations verified via IEEE Xplore, arXiv, and the SciPy proceedings at time of writing. The spectrogram above is a synthetic illustration, not real audio.
+  </footer>
+</div>
+
+<script>
+  document.querySelectorAll(".copy").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var code = btn.parentElement.querySelector("code").innerText;
+      navigator.clipboard.writeText(code).then(function(){
+        var t = btn.textContent; btn.textContent = "Copied";
+        setTimeout(function(){ btn.textContent = t; }, 1400);
+      });
+    });
+  });
+
+  // --- magma-colormap scrolling spectrogram ---
+  (function(){
+    var canvas = document.getElementById("spec");
+    if(!canvas) return;
+    var ctx = canvas.getContext("2d");
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    var M = [[0,0,4],[40,11,84],[101,21,110],[159,42,99],[212,72,66],[245,125,74],[254,193,105],[252,253,191]];
+    function magma(t){
+      t = t<0?0:t>1?1:t;
+      var s = t*(M.length-1), i = Math.floor(s), f = s-i;
+      var a = M[i], b = M[Math.min(i+1, M.length-1)];
+      return "rgb("+((a[0]+(b[0]-a[0])*f)|0)+","+((a[1]+(b[1]-a[1])*f)|0)+","+((a[2]+(b[2]-a[2])*f)|0)+")";
+    }
+
+    var W, H;
+    function resize(){
+      W = canvas.width  = Math.floor(canvas.clientWidth  * dpr);
+      H = canvas.height = Math.floor(canvas.clientHeight * dpr);
+      ctx.fillStyle = magma(0); ctx.fillRect(0,0,W,H);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function column(x, tt){
+      var env = 0.5 + 0.5*Math.sin(tt*3.1) * Math.sin(tt*1.3 + 0.7);
+      env = Math.max(0, env);
+      var f1 = 0.72 + 0.06*Math.sin(tt*0.9);
+      var f2 = 0.48 + 0.08*Math.sin(tt*1.7 + 1.0);
+      var f3 = 0.26 + 0.05*Math.sin(tt*2.3 + 2.0);
+      var step = 2;
+      for(var y=0; y<H; y+=step){
+        var p = y / H;
+        var v = 0;
+        v += 0.95*Math.exp(-Math.pow(p-f1,2)/0.0016);
+        v += 0.70*Math.exp(-Math.pow(p-f2,2)/0.0022);
+        v += 0.45*Math.exp(-Math.pow(p-f3,2)/0.0030);
+        v *= env;
+        v += 0.04*Math.random();
+        v *= (0.35 + 0.65*p);
+        ctx.fillStyle = magma(v);
+        ctx.fillRect(x, y, dpr, step);
+      }
+    }
+
+    if(reduce){
+      for(var x=0; x<W; x += dpr) column(x, x*0.02);
+      return;
+    }
+
+    var t0 = performance.now();
+    function frame(now){
+      var tt = (now - t0)/1000;
+      ctx.drawImage(canvas, dpr,0, W-dpr,H, 0,0, W-dpr,H);
+      column(W-dpr, tt);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
+</script>
+</body>
+</html>

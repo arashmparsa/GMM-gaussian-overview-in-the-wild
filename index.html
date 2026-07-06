@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Gaussian Mixture Models in the wild — a small field guide to one model across leak detection and voice/speech ML, with cited, runnable Python.">
+<title>Gaussian Mixture Models in the Wild — A Field Guide</title>
+<style>
+  :root{
+    --ground:#F4F4F7; --panel:#FFFFFF; --ink:#191826; --muted:#565571;
+    --hair:#E3E2ED; --teal:#0C7A83; --violet:#6D4AE0; --amber:#C25A1E;
+    --teal-soft:#E3F1F0; --violet-soft:#EEE9FB;
+    --radius:12px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --ground:#0C0C14; --panel:#14141F; --ink:#ECEBF4; --muted:#9A98B4;
+      --hair:#242333; --teal:#4FD0C4; --violet:#A78BFA; --amber:#E9A05A;
+      --teal-soft:#12302e; --violet-soft:#1E1633;
+    }
+  }
+  :root[data-theme="light"]{
+    --ground:#F4F4F7; --panel:#FFFFFF; --ink:#191826; --muted:#565571;
+    --hair:#E3E2ED; --teal:#0C7A83; --violet:#6D4AE0; --amber:#C25A1E;
+    --teal-soft:#E3F1F0; --violet-soft:#EEE9FB;
+  }
+  :root[data-theme="dark"]{
+    --ground:#0C0C14; --panel:#14141F; --ink:#ECEBF4; --muted:#9A98B4;
+    --hair:#242333; --teal:#4FD0C4; --violet:#A78BFA; --amber:#E9A05A;
+    --teal-soft:#12302e; --violet-soft:#1E1633;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--ground); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  img{max-width:100%}
+  .wrap{max-width:940px; margin:0 auto; padding:clamp(1.2rem,4vw,3rem) clamp(1rem,4vw,2rem) 5rem;}
+
+  /* hero: live GMM density */
+  .hero{
+    border:1px solid var(--hair); border-radius:var(--radius); overflow:hidden;
+    background:var(--panel); margin-bottom:2.2rem;
+  }
+  #density{display:block; width:100%; height:210px;}
+  .hero-cap{
+    display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;
+    padding:.55rem .95rem; border-top:1px solid var(--hair);
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.66rem; letter-spacing:.13em; text-transform:uppercase; color:var(--muted);
+  }
+  .hero-cap .key{display:inline-flex; gap:1.1rem; align-items:center; flex-wrap:wrap;}
+  .hero-cap .k{display:inline-flex; gap:.4rem; align-items:center;}
+  .hero-cap .dot{width:.66rem; height:.66rem; border-radius:2px; display:inline-block;}
+
+  .eyebrow{
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; color:var(--violet); margin:0 0 .8rem;
+  }
+  h1{font-size:clamp(1.9rem,5vw,3rem); line-height:1.1; margin:0 0 .6rem; letter-spacing:-.02em; text-wrap:balance; font-weight:600;}
+  .lede{font-size:1.12rem; color:var(--muted); max-width:60ch; margin:0 0 1.4rem;}
+  p{max-width:66ch;}
+  h2{font-size:1.4rem; letter-spacing:-.01em; margin:2.8rem 0 .6rem; text-wrap:balance; font-weight:600;}
+  a{color:var(--violet); text-underline-offset:2px;}
+  code{
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.86em; background:var(--violet-soft); color:var(--ink); padding:.1em .38em; border-radius:5px;
+  }
+  .callout{
+    background:var(--panel); border:1px solid var(--hair); border-left:3px solid var(--amber);
+    border-radius:var(--radius); padding:1.1rem 1.3rem; margin:1.8rem 0;
+  }
+  .callout p{margin:.3rem 0;} .callout strong{color:var(--ink);}
+
+  /* case-study cards */
+  .cards{display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; margin:1.6rem 0;}
+  @media (max-width:640px){.cards{grid-template-columns:1fr;}}
+  .card{
+    display:flex; flex-direction:column; gap:.55rem;
+    background:var(--panel); border:1px solid var(--hair); border-radius:var(--radius);
+    padding:1.4rem 1.4rem 1.5rem; text-decoration:none; color:inherit;
+    border-top:3px solid var(--edge, var(--violet));
+    transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+  }
+  .card.leak{--edge:var(--teal);}
+  .card.voice{--edge:var(--violet);}
+  .card:hover{transform:translateY(-3px); box-shadow:0 12px 30px -18px rgba(0,0,0,.5);}
+  .card:focus-visible{outline:2px solid var(--edge); outline-offset:3px;}
+  .card .tag{
+    font-family:ui-monospace,monospace; font-size:.66rem; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--edge); font-weight:700;
+  }
+  .card h3{margin:0; font-size:1.28rem; letter-spacing:-.01em; font-weight:600; text-wrap:balance;}
+  .card p{margin:0; color:var(--muted); font-size:.96rem; max-width:none;}
+  .card .go{
+    margin-top:.35rem; font-family:ui-monospace,monospace; font-size:.76rem; letter-spacing:.04em;
+    color:var(--edge); display:inline-flex; gap:.4rem; align-items:center;
+  }
+  .card:hover .go .arw{transform:translateX(3px);} .go .arw{transition:transform .16s ease; display:inline-block;}
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:1.4rem 2rem; margin:1rem 0;}
+  @media (max-width:640px){.grid2{grid-template-columns:1fr;}}
+  .grid2 h3{font-size:1.02rem; margin:0 0 .2rem; letter-spacing:-.005em;}
+  .grid2 p{margin:0; font-size:.95rem; color:var(--muted);}
+
+  footer{color:var(--muted); font-size:.82rem; margin-top:3rem; max-width:66ch; border-top:1px solid var(--hair); padding-top:1.4rem;}
+  footer a{color:var(--muted); text-decoration:underline;}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <canvas id="density" aria-label="A Gaussian mixture: three component bells summing to one multi-modal density curve"></canvas>
+    <div class="hero-cap">
+      <span class="key">
+        <span class="k"><span class="dot" style="background:var(--teal)"></span>component 1</span>
+        <span class="k"><span class="dot" style="background:var(--violet)"></span>component 2</span>
+        <span class="k"><span class="dot" style="background:var(--amber)"></span>component 3</span>
+        <span class="k"><span class="dot" style="background:var(--ink)"></span>mixture p(x)</span>
+      </span>
+      <span>&Sigma; weighted Gaussians = one density</span>
+    </div>
+  </div>
+
+  <p class="eyebrow">A field guide</p>
+  <h1>Gaussian Mixture Models in the Wild</h1>
+  <p class="lede">One small idea — model data as a weighted sum of Gaussian bells — quietly runs under leak sensors and speech recognizers alike. This is a short guide to the same model in two very different habitats, each with cited, runnable Python.</p>
+
+  <p>A <strong>Gaussian Mixture Model</strong> assumes your data was generated by several Gaussian &ldquo;blobs,&rdquo; each with its own mean, spread, and weight. Fit it (via Expectation–Maximization) and you get a full probability density — the black curve above, built from the three colored components. That single object does a surprising amount: cluster points by which blob owns them, estimate the density of an oddly-shaped variable, or — the theme here — score how <em>likely</em> a new sample is and flag the unlikely ones as anomalies.</p>
+
+  <div class="callout">
+    <p><strong>The one idea behind both case studies.</strong> Fit a GMM on <em>normal</em> data only. Every new point gets a log-likelihood; the ones in the tail — low likelihood — are your anomalies. The multiple components matter because &ldquo;normal&rdquo; is rarely one blob: day vs. night water demand, one speaker vs. another. Same three lines of scikit-learn, two different worlds.</p>
+  </div>
+
+  <h2>Two habitats</h2>
+  <div class="cards">
+    <a class="card leak" href="leak-detection.html">
+      <span class="tag">Case 01 · infrastructure</span>
+      <h3>Leak detection in water networks</h3>
+      <p>Can a GMM handle binary leak/no-leak decisions? Yes — fit on normal SCADA pressure &amp; flow, threshold the likelihood. Three cited approaches, plus the Bernoulli-mixture fix for genuinely binary inputs.</p>
+      <span class="go">open the note <span class="arw">→</span></span>
+    </a>
+    <a class="card voice" href="voice-ml.html">
+      <span class="tag">Case 02 · speech</span>
+      <h3>From GMMs to Whisper, in voice</h3>
+      <p>Before neural nets, a speaker literally <em>was</em> a GMM. Trace the arc to modern ASR — voice to words, to meaning — and back to an Isolation Forest sharing the same MFCC front-end.</p>
+      <span class="go">open the note <span class="arw">→</span></span>
+    </a>
+  </div>
+
+  <h2>Why the same model travels so well</h2>
+  <div class="grid2">
+    <div>
+      <h3>It&rsquo;s a density, not a classifier</h3>
+      <p>A GMM learns where data lives, so it needs no labels for the anomaly job — you only show it &ldquo;normal.&rdquo;</p>
+    </div>
+    <div>
+      <h3>Components capture modes</h3>
+      <p>Multi-modal normal behavior (regimes, speakers, phonemes) is exactly what a mixture is for.</p>
+    </div>
+    <div>
+      <h3>Swappable back-end</h3>
+      <p>On the same feature matrix, an Isolation Forest drops in where the GMM was — different math, same interface.</p>
+    </div>
+    <div>
+      <h3>Three lines of scikit-learn</h3>
+      <p><code>GaussianMixture(k).fit(X)</code> then <code>score_samples</code>. Low score, likely anomaly. That&rsquo;s the whole trick.</p>
+    </div>
+  </div>
+
+  <footer>
+    A two-part field guide on Gaussian Mixture Models, assembled as a static site. Each page carries its own verified citations and copy-to-clipboard code, and prints cleanly to PDF. Pages render in your system light/dark theme.
+  </footer>
+</div>
+
+<script>
+  // --- live Gaussian-mixture density plot ---
+  (function(){
+    var canvas = document.getElementById("density");
+    if(!canvas) return;
+    var ctx = canvas.getContext("2d");
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+    var W, H, pad;
+    function resize(){
+      W = canvas.width  = Math.floor(canvas.clientWidth  * dpr);
+      H = canvas.height = Math.floor(canvas.clientHeight * dpr);
+      pad = 14 * dpr;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    // three components: [weight, mean, std] over the domain x in [-4, 10]
+    var base = [ [0.30, 0.5, 0.9], [0.42, 4.2, 1.3], [0.28, 7.6, 0.8] ];
+    var XMIN = -4, XMAX = 10;
+    function gauss(x, mu, sd){ return Math.exp(-((x-mu)*(x-mu))/(2*sd*sd)) / (sd*Math.sqrt(2*Math.PI)); }
+
+    function draw(tt){
+      var teal = cssVar("--teal"), violet = cssVar("--violet"), amber = cssVar("--amber"), ink = cssVar("--ink");
+      var colors = [teal, violet, amber];
+      ctx.clearRect(0,0,W,H);
+
+      // animate means gently so the mixture breathes
+      var comps = base.map(function(c, i){
+        return [c[0], c[1] + 0.35*Math.sin(tt*0.6 + i*1.7), c[2]];
+      });
+
+      var N = 240;
+      var xs = new Array(N), mix = new Array(N).fill(0), parts = [[],[],[]];
+      var peak = 0;
+      for(var j=0;j<N;j++){
+        var x = XMIN + (XMAX-XMIN)*j/(N-1);
+        xs[j] = x;
+        for(var c=0;c<3;c++){
+          var v = comps[c][0]*gauss(x, comps[c][1], comps[c][2]);
+          parts[c][j] = v; mix[j] += v;
+        }
+        if(mix[j] > peak) peak = mix[j];
+      }
+      var baseY = H - pad, topY = pad;
+      function X(j){ return pad + (W-2*pad) * j/(N-1); }
+      function Y(v){ return baseY - (baseY-topY) * (v/peak); }
+
+      // filled component areas (translucent)
+      for(var c=0;c<3;c++){
+        ctx.beginPath(); ctx.moveTo(X(0), baseY);
+        for(var j2=0;j2<N;j2++) ctx.lineTo(X(j2), Y(parts[c][j2]));
+        ctx.lineTo(X(N-1), baseY); ctx.closePath();
+        ctx.globalAlpha = 0.16; ctx.fillStyle = colors[c]; ctx.fill();
+        ctx.globalAlpha = 0.9; ctx.lineWidth = 1.4*dpr; ctx.strokeStyle = colors[c];
+        ctx.beginPath();
+        for(var j3=0;j3<N;j3++){ var px=X(j3), py=Y(parts[c][j3]); j3?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+        ctx.stroke();
+      }
+      // the mixture, bold
+      ctx.globalAlpha = 1; ctx.lineWidth = 2.4*dpr; ctx.strokeStyle = ink;
+      ctx.beginPath();
+      for(var j4=0;j4<N;j4++){ var mx=X(j4), my=Y(mix[j4]); j4?ctx.lineTo(mx,my):ctx.moveTo(mx,my); }
+      ctx.stroke();
+      // baseline
+      ctx.globalAlpha = 0.25; ctx.lineWidth = 1*dpr; ctx.strokeStyle = cssVar("--muted");
+      ctx.beginPath(); ctx.moveTo(pad, baseY); ctx.lineTo(W-pad, baseY); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    if(reduce){ draw(0); return; }
+    var t0 = performance.now();
+    function frame(now){ draw((now - t0)/1000); requestAnimationFrame(frame); }
+    requestAnimationFrame(frame);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Can a Gaussian Mixture Model handle binary leak detection? Three cited approaches with runnable Python, plus the Bernoulli-mixture fix for binary inputs.">
+<title>GMM for Leak Detection — Code &amp; Citations</title>
+<style>
+  :root{
+    --ground:#F5F8F8; --panel:#FFFFFF; --ink:#12262B; --muted:#4E6a70;
+    --hair:#D2E0E1; --teal:#0C7A83; --teal-soft:#e2f2f1; --amber:#B96A18;
+    --code-bg:#0E1E21; --code-ink:#D6E7E6; --code-comment:#7FA9A6; --code-cite:#E7B267;
+    --radius:10px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --ground:#0A1416; --panel:#0F1F21; --ink:#E4F0EF; --muted:#8CA9A8;
+      --hair:#1E3336; --teal:#4FD0C4; --teal-soft:#12302e; --amber:#E5A24B;
+      --code-bg:#08110F; --code-ink:#D6E7E6; --code-comment:#6E9490; --code-cite:#E7B267;
+    }
+  }
+  :root[data-theme="light"]{
+    --ground:#F5F8F8; --panel:#FFFFFF; --ink:#12262B; --muted:#4E6a70;
+    --hair:#D2E0E1; --teal:#0C7A83; --teal-soft:#e2f2f1; --amber:#B96A18;
+    --code-bg:#0E1E21; --code-ink:#D6E7E6; --code-comment:#7FA9A6; --code-cite:#E7B267;
+  }
+  :root[data-theme="dark"]{
+    --ground:#0A1416; --panel:#0F1F21; --ink:#E4F0EF; --muted:#8CA9A8;
+    --hair:#1E3336; --teal:#4FD0C4; --teal-soft:#12302e; --amber:#E5A24B;
+    --code-bg:#08110F; --code-ink:#D6E7E6; --code-comment:#6E9490; --code-cite:#E7B267;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--ground); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  img{max-width:100%}
+  .backlink{
+    display:inline-flex; gap:.45rem; align-items:center; margin-bottom:1.4rem;
+    font-family:ui-monospace,"Cascadia Code",Menlo,monospace; font-size:.74rem;
+    letter-spacing:.06em; color:var(--muted); text-decoration:none;
+  }
+  .backlink:hover{color:var(--teal);}
+  .wrap{max-width:920px; margin:0 auto; padding:clamp(1.2rem,4vw,3.5rem) clamp(1rem,4vw,2rem) 5rem;}
+  .eyebrow{
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.72rem; letter-spacing:.22em; text-transform:uppercase;
+    color:var(--teal); margin:0 0 .8rem;
+  }
+  h1{
+    font-size:clamp(1.7rem,4.5vw,2.7rem); line-height:1.12; margin:0 0 .6rem;
+    letter-spacing:-.015em; text-wrap:balance; font-weight:600;
+  }
+  .lede{font-size:1.08rem; color:var(--muted); max-width:60ch; margin:0 0 2rem;}
+  h2{
+    font-size:1.35rem; letter-spacing:-.01em; margin:2.8rem 0 .3rem;
+    text-wrap:balance; font-weight:600;
+  }
+  h2 .num{
+    font-family:ui-monospace,monospace; font-size:.8rem; color:var(--teal);
+    letter-spacing:.1em; display:block; margin-bottom:.3rem; font-weight:400;
+  }
+  p{max-width:66ch;}
+  a{color:var(--teal); text-underline-offset:2px;}
+  code:not(pre code){
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.86em; background:var(--teal-soft); color:var(--ink);
+    padding:.1em .38em; border-radius:5px;
+  }
+  .callout{
+    background:var(--panel); border:1px solid var(--hair); border-left:3px solid var(--teal);
+    border-radius:var(--radius); padding:1.1rem 1.3rem; margin:1.6rem 0;
+  }
+  .callout.warn{border-left-color:var(--amber);}
+  .callout p{margin:.3rem 0;}
+  .callout strong{color:var(--ink);}
+  .cite{
+    font-family:ui-monospace,"Cascadia Code",monospace; font-size:.8rem; line-height:1.5;
+    background:var(--teal-soft); border:1px solid var(--hair);
+    border-radius:var(--radius) var(--radius) 0 0; border-bottom:none;
+    padding:.75rem 1rem; color:var(--muted); margin-top:1.4rem;
+    display:flex; gap:.7rem; align-items:baseline;
+  }
+  .cite .tag{
+    color:var(--amber); font-weight:700; letter-spacing:.04em; white-space:nowrap;
+  }
+  .cite a{word-break:break-word;}
+  .codewrap{position:relative; margin:0 0 .4rem;}
+  pre{
+    margin:0; background:var(--code-bg); color:var(--code-ink);
+    border-radius:0 0 var(--radius) var(--radius);
+    padding:1.15rem 1.2rem; overflow-x:auto;
+    font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Menlo,monospace;
+    font-size:.82rem; line-height:1.65; tab-size:4;
+  }
+  pre code{font-family:inherit; color:inherit; background:none; padding:0;}
+  .cm{color:var(--code-comment);}
+  .cc{color:var(--code-cite); font-style:italic;}
+  .copy{
+    position:absolute; top:.55rem; right:.55rem;
+    font-family:ui-monospace,monospace; font-size:.68rem; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--code-comment);
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+    border-radius:6px; padding:.3rem .6rem; cursor:pointer;
+  }
+  .copy:hover{color:var(--code-ink); border-color:rgba(255,255,255,.25);}
+  .copy:focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+  hr{border:none; border-top:1px solid var(--hair); margin:3rem 0;}
+  .refs{background:var(--panel); border:1px solid var(--hair); border-radius:var(--radius); padding:1.4rem 1.6rem;}
+  .refs ol{margin:.6rem 0 0; padding-left:1.2rem;}
+  .refs li{margin:.7rem 0; font-size:.92rem;}
+  .refs .venue{color:var(--muted); font-style:italic;}
+  footer{color:var(--muted); font-size:.82rem; margin-top:2.5rem; max-width:66ch;}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  /* ---- Print / PDF ---- */
+  @media print{
+    :root, :root[data-theme="dark"], :root[data-theme="light"]{
+      --ground:#FFFFFF; --panel:#FFFFFF; --ink:#12262B; --muted:#4E6a70;
+      --hair:#C9D9DA; --teal:#0C6A72; --teal-soft:#e6f2f1; --amber:#A65E14;
+      --code-bg:#0E1E21; --code-ink:#D6E7E6; --code-comment:#8FB6B2; --code-cite:#E7B267;
+    }
+    *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+    @page{ margin:14mm; }
+    html,body{ background:#fff; }
+    .wrap{ max-width:none; padding:0; }
+    .copy,.backlink{ display:none !important; }
+    a{ color:var(--teal); text-decoration:underline; }
+    pre{ white-space:pre-wrap; word-break:break-word; overflow:visible; font-size:8.6pt; line-height:1.5; }
+    .codewrap, .cite, .callout, .refs, pre{ break-inside:avoid; page-break-inside:avoid; }
+    .cite{ break-after:avoid; }
+    h1,h2{ break-after:avoid; }
+    h2{ break-before:auto; margin-top:1.6rem; }
+    footer{ break-before:avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="backlink" href="index.html">← Gaussian Mixture Models in the Wild</a>
+  <p class="eyebrow">Anomaly detection · Water Research</p>
+  <h1>Can a Gaussian Mixture Model handle binary leak detection?</h1>
+  <p class="lede">Yes — when the data is continuous and the <em>label</em> is binary. Fit the GMM on normal operation, then flag low-likelihood samples as leaks. Here are three cited approaches, with the citation embedded in each code block.</p>
+
+  <div class="callout">
+    <p><strong>The key distinction.</strong> A GMM models <em>continuous</em> features (pressure, flow, acoustic RMS) and produces a <em>binary</em> leak / no-leak decision by thresholding likelihood. If your <em>inputs</em> are literally 0/1 values, a Gaussian is the wrong density — use a <strong>Bernoulli mixture</strong> instead (last section).</p>
+  </div>
+
+  <h2><span class="num">METHOD 01 · primary match</span>Confident-learning GMM for water networks</h2>
+  <p>This is the paper that matches your question exactly: a GMM trained on normal SCADA data, with noisy historical labels cleaned by confident learning before fitting.</p>
+
+  <div class="cite"><span class="tag">[1]</span><span>Yan &amp; Huang (2023), <a href="https://pubmed.ncbi.nlm.nih.gov/39492357/">Water Research 247:120773</a> · doi:10.1016/j.watres.2023.120773</span></div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm">"""</span>
+<span class="cm">GMM leak detection for water distribution networks.</span>
+<span class="cc">Method after: Yan, R. &amp; Huang, J. J. (2023). "Confident learning-based</span>
+<span class="cc">Gaussian mixture model for leakage detection in water distribution</span>
+<span class="cc">networks." Water Research, 247, 120773. doi:10.1016/j.watres.2023.120773</span>
+<span class="cm">
+A leak is a rare ANOMALY, not a labeled class. Fit a GMM on normal
+pressure/flow data, then flag samples whose likelihood falls below a
+data-driven threshold. n_components &gt; 1 captures multi-modal normal
+regimes (e.g. day vs. night demand).
+"""</span>
+import numpy as np
+from sklearn.mixture import GaussianMixture
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import classification_report, roc_auc_score
+
+
+def fit_leak_detector(X_normal, n_components=4, contamination=0.01):
+    <span class="cm"># train on NORMAL samples only (unsupervised one-class setup)</span>
+    scaler = StandardScaler().fit(X_normal)
+    Xs = scaler.transform(X_normal)
+    gmm = GaussianMixture(n_components=n_components,
+                          covariance_type="full",
+                          reg_covar=1e-4, random_state=0).fit(Xs)
+    <span class="cm"># threshold = bottom `contamination` fraction of train log-likelihood</span>
+    threshold = np.percentile(gmm.score_samples(Xs), 100 * contamination)
+    return scaler, gmm, threshold
+
+
+def predict_leak(X, scaler, gmm, threshold):
+    scores = gmm.score_samples(scaler.transform(X))
+    return (scores &lt; threshold).astype(int), scores   <span class="cm"># 1 = leak</span>
+
+
+<span class="cc"># --- Confident learning: clean noisy repair-record labels (Yan &amp; Huang, 2023) ---</span>
+<span class="cm"># from cleanlab.filter import find_label_issues      # pip install cleanlab</span>
+<span class="cm"># probs = cross_val_predict(clf, X, y_noisy, method="predict_proba")</span>
+<span class="cm"># keep  = ~find_label_issues(y_noisy, probs)          # drop mislabeled rows</span>
+<span class="cm"># X_clean = X[keep]; y_clean = y_noisy[keep]</span>
+
+<span class="cm"># --- usage ---</span>
+scaler, gmm, thr = fit_leak_detector(X_train[y_train == 0])
+y_pred, scores   = predict_leak(X_test, scaler, gmm, thr)
+print(classification_report(y_test, y_pred, target_names=["normal", "leak"]))
+print("ROC-AUC:", roc_auc_score(y_test, -scores))     <span class="cm"># lower LL =&gt; more leak-like</span>
+</code></pre>
+  </div>
+
+  <h2><span class="num">METHOD 02 · same tool, different "leakage"</span>GMM as a density estimator</h2>
+  <p>Worth flagging: your IEEE link uses "leakage" to mean semiconductor <em>leakage current</em>, not pipes. There the GMM isn't a detector — it's a density estimator for a non-Gaussian distribution. Same mechanics, useful when you want the full likelihood surface rather than a hard label.</p>
+
+  <div class="cite"><span class="tag">[2]</span><span>"Statistical Leakage Analysis Using GMM", <a href="https://ieeexplore.ieee.org/document/8466761/">IEEE (2018)</a> · doc 8466761</span></div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm">"""</span>
+<span class="cm">GMM as a density estimator over a non-Gaussian variable.</span>
+<span class="cc">Ref: "Statistical Leakage Analysis Using Gaussian Mixture Model,"</span>
+<span class="cc">IEEE, 2018. ieeexplore.ieee.org/document/8466761  (NOTE: this is</span>
+<span class="cc">semiconductor leakage CURRENT, not water — same math, other domain.)</span>
+<span class="cm">"""</span>
+from sklearn.mixture import GaussianMixture
+
+<span class="cm"># pick component count by BIC — guards against under/over-fitting</span>
+def best_gmm(x, k_range=range(1, 8)):
+    x = x.reshape(-1, 1)
+    models = [GaussianMixture(k, covariance_type="full",
+              random_state=0).fit(x) for k in k_range]
+    return min(models, key=lambda m: m.bic(x))     <span class="cm"># lowest BIC wins</span>
+
+gmm  = best_gmm(leakage_samples)
+logp = gmm.score_samples(grid.reshape(-1, 1))      <span class="cm"># estimated pdf, any shape</span>
+</code></pre>
+  </div>
+
+  <h2><span class="num">METHOD 03 · deep alternative</span>CNN enhanced by a Gaussian <em>process</em></h2>
+  <p>Your Springer link is a different family — a CNN whose predictions are refined by a Gaussian <em>process</em> regressor (not a mixture). Included for contrast: the CNN learns features, the GP models residual uncertainty. Reach for it when you have lots of labeled signal data and want calibrated confidence.</p>
+
+  <div class="cite"><span class="tag">[3]</span><span>Damonti &amp; Bernasconi (2026), <a href="https://doi.org/10.1007/s11269-025-04403-3">Water Resources Management</a> · doi:10.1007/s11269-025-04403-3</span></div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm"># CNN + Gaussian PROCESS regressor (Gaussian process != mixture).</span>
+<span class="cc"># Ref: Damonti, E. &amp; Bernasconi, G. (2026). "An efficient data-driven</span>
+<span class="cc"># leak detection strategy by enhancing a convolutional neural network</span>
+<span class="cc"># approach using a Gaussian process regressor." Water Resources</span>
+<span class="cc"># Management. doi:10.1007/s11269-025-04403-3</span>
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import RBF, WhiteKernel
+
+<span class="cm"># 1) CNN extracts features / a leak score from raw acoustic windows</span>
+feat = cnn.predict(signal_windows)                 <span class="cm"># your trained CNN</span>
+<span class="cm"># 2) GP refines the score and returns calibrated uncertainty</span>
+gp = GaussianProcessRegressor(kernel=RBF() + WhiteKernel(),
+                              normalize_y=True).fit(feat, y)
+mean, std = gp.predict(feat_test, return_std=True)
+leak = (mean &gt; 0.5)                                 <span class="cm"># binary decision; std = confidence</span>
+</code></pre>
+  </div>
+
+  <hr>
+
+  <h2>If your inputs really are binary (0/1)</h2>
+  <div class="callout warn">
+    <p><strong>Don't use a Gaussian.</strong> A Gaussian density over <code>{0, 1}</code> is meaningless. The correct analogue is a <strong>Bernoulli mixture model</strong> — each component is a product of Bernoulli probabilities per feature.</p>
+  </div>
+  <div class="codewrap">
+    <button class="copy" type="button">Copy</button>
+<pre><code><span class="cm"># Bernoulli mixture: the binary-data counterpart of a GMM.</span>
+<span class="cm"># scikit-learn has no BMM, but BernoulliRBM / a short EM loop works.</span>
+from sklearn.naive_bayes import BernoulliNB         <span class="cm"># if you HAVE labels</span>
+clf = BernoulliNB().fit(X_binary, y_leak)
+<span class="cm"># unsupervised? implement Bernoulli-mixture EM, or binarize-then-cluster.</span>
+</code></pre>
+  </div>
+
+  <div class="refs">
+    <p class="eyebrow" style="margin-bottom:.2rem">References</p>
+    <ol>
+      <li>Yan, R., &amp; Huang, J. J. (2023). Confident learning-based Gaussian mixture model for leakage detection in water distribution networks. <span class="venue">Water Research, 247, 120773.</span> <a href="https://pubmed.ncbi.nlm.nih.gov/39492357/">doi:10.1016/j.watres.2023.120773</a></li>
+      <li>Statistical Leakage Analysis Using Gaussian Mixture Model. <span class="venue">IEEE, 2018.</span> <a href="https://ieeexplore.ieee.org/document/8466761/">ieeexplore.ieee.org/document/8466761</a> <em>(semiconductor leakage current — distinct sense of "leakage")</em></li>
+      <li>Damonti, E., &amp; Bernasconi, G. (2026). An efficient data-driven leak detection strategy by enhancing a convolutional neural network approach using a Gaussian process regressor. <span class="venue">Water Resources Management.</span> <a href="https://doi.org/10.1007/s11269-025-04403-3">doi:10.1007/s11269-025-04403-3</a></li>
+    </ol>
+  </div>
+
+  <footer>
+    Citations verified via PubMed, IEEE Xplore, and Springer at time of writing. Author list for [2] was not returned cleanly by the databases, so it is cited by title and venue only — confirm before formal use.
+  </footer>
+</div>
+
+<script>
+  document.querySelectorAll(".copy").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var code = btn.parentElement.querySelector("code").innerText;
+      navigator.clipboard.writeText(code).then(function(){
+        var t = btn.textContent; btn.textContent = "Copied";
+        setTimeout(function(){ btn.textContent = t; }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
